@@ -1,0 +1,353 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DermaScan AI</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7f6;
+            text-align: center;
+            padding: 40px 15px;
+        }
+
+        .container {
+            background: white;
+            max-width: 700px;
+            margin: auto;
+            padding: 35px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #ddd;
+        }
+
+        .options {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 25px;
+        }
+
+        .option {
+            background: #f8fbfa;
+            border: 1px solid #dce9e5;
+            border-radius: 10px;
+            padding: 20px;
+            width: 260px;
+            box-sizing: border-box;
+        }
+
+        input, button {
+            margin: 12px 0;
+            padding: 12px;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #167d68;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #105e50;
+        }
+
+        .main-button {
+            width: 100%;
+        }
+
+        #cameraArea {
+            display: none;
+            margin-top: 25px;
+        }
+
+        video, #capturedImage {
+            width: 100%;
+            max-width: 450px;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+        }
+
+        #capturedImage {
+            display: none;
+        }
+
+        .camera-controls {
+            margin-top: 12px;
+        }
+
+        .secondary-button {
+            background: #555;
+            margin: 5px;
+        }
+
+        .secondary-button:hover {
+            background: #333;
+        }
+
+        #cameraMessage {
+            color: #b33;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>DermaScan AI</h1>
+    <p>Intelligent Cosmetic Ingredient Analysis</p>
+
+    <h3>Ingredient Database</h3>
+    <p>Available ingredients: {{ ingredient_count }}</p>
+
+    <hr>
+
+    <h2>Analyse Cosmetic Ingredients</h2>
+    <p>Choose how you want to scan your cosmetic product label.</p>
+
+    <div class="options">
+
+        <!-- Camera scanning option -->
+        <div class="option">
+            <h3>Scan with Camera</h3>
+            <p>Take a picture of your product's ingredient label.</p>
+
+            <button type="button" class="main-button" onclick="openCamera()">
+                Open Camera
+            </button>
+        </div>
+
+        <!-- Gallery upload option -->
+        <div class="option">
+            <h3>Upload Image</h3>
+            <p>Select an existing ingredient label image.</p>
+
+            <form action="/scan" method="POST" enctype="multipart/form-data">
+                <input
+                    type="file"
+                    name="image"
+                    accept="image/png,image/jpeg,image/webp"
+                    required
+                >
+
+                <button type="submit" class="main-button">
+                    Upload & Analyse
+                </button>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Camera preview and capture area -->
+    <div id="cameraArea">
+
+        <h3>Camera Preview</h3>
+
+        <video id="camera" autoplay playsinline></video>
+
+        <img id="capturedImage" alt="Captured ingredient label">
+
+        <div class="camera-controls">
+
+            <button type="button" id="captureButton" onclick="capturePhoto()">
+                Capture Photo
+            </button>
+
+            <button type="button"
+                    id="retakeButton"
+                    class="secondary-button"
+                    onclick="retakePhoto()"
+                    style="display:none;">
+                Retake
+            </button>
+
+            <button type="button"
+                    id="usePhotoButton"
+                    onclick="usePhoto()"
+                    style="display:none;">
+                Use Photo & Analyse
+            </button>
+
+            <button type="button"
+                    class="secondary-button"
+                    onclick="closeCamera()">
+                Close Camera
+            </button>
+
+        </div>
+
+        <p id="cameraMessage"></p>
+
+        <!-- Captured photo is submitted to the existing Flask route -->
+        <form id="cameraForm"
+              action="/scan"
+              method="POST"
+              enctype="multipart/form-data"
+              style="display:none;">
+
+            <input type="file" name="image" id="cameraFile">
+        </form>
+
+        <canvas id="canvas" style="display:none;"></canvas>
+
+    </div>
+
+</div>
+
+<script>
+
+    let cameraStream = null;
+
+    const video = document.getElementById("camera");
+    const cameraArea = document.getElementById("cameraArea");
+    const capturedImage = document.getElementById("capturedImage");
+    const canvas = document.getElementById("canvas");
+
+    let capturedFile = null;
+
+    async function openCamera() {
+
+        try {
+
+            cameraArea.style.display = "block";
+            document.getElementById("cameraMessage").textContent = "";
+
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: { ideal: "environment" }
+                },
+                audio: false
+            });
+
+            video.srcObject = cameraStream;
+            video.style.display = "block";
+
+            capturedImage.style.display = "none";
+
+            document.getElementById("captureButton").style.display = "inline-block";
+            document.getElementById("retakeButton").style.display = "none";
+            document.getElementById("usePhotoButton").style.display = "none";
+
+        } catch (error) {
+
+            document.getElementById("cameraMessage").textContent =
+                "Unable to access camera. Please allow camera permission or use image upload.";
+
+            console.error(error);
+
+        }
+
+    }
+
+    function capturePhoto() {
+
+        if (!video.videoWidth || !video.videoHeight) {
+            document.getElementById("cameraMessage").textContent =
+                "Camera is not ready. Please try again.";
+            return;
+        }
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        const context = canvas.getContext("2d");
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(function(blob) {
+
+            if (!blob) {
+                document.getElementById("cameraMessage").textContent =
+                    "Could not capture image. Please try again.";
+                return;
+            }
+
+            capturedFile = new File(
+                [blob],
+                "camera_scan.jpg",
+                { type: "image/jpeg" }
+            );
+
+            capturedImage.src = URL.createObjectURL(blob);
+            capturedImage.style.display = "block";
+            video.style.display = "none";
+
+            document.getElementById("captureButton").style.display = "none";
+            document.getElementById("retakeButton").style.display = "inline-block";
+            document.getElementById("usePhotoButton").style.display = "inline-block";
+
+            stopCameraStream();
+
+        }, "image/jpeg", 0.95);
+
+    }
+
+    function retakePhoto() {
+
+        capturedFile = null;
+        capturedImage.style.display = "none";
+
+        document.getElementById("retakeButton").style.display = "none";
+        document.getElementById("usePhotoButton").style.display = "none";
+
+        openCamera();
+
+    }
+
+    function usePhoto() {
+
+        if (!capturedFile) {
+            document.getElementById("cameraMessage").textContent =
+                "Please capture a photo first.";
+            return;
+        }
+
+        const fileInput = document.getElementById("cameraFile");
+
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(capturedFile);
+
+        fileInput.files = dataTransfer.files;
+
+        document.getElementById("cameraForm").submit();
+
+    }
+
+    function stopCameraStream() {
+
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+        }
+
+    }
+
+    function closeCamera() {
+
+        stopCameraStream();
+
+        cameraArea.style.display = "none";
+        video.srcObject = null;
+
+        capturedFile = null;
+        capturedImage.style.display = "none";
+
+    }
+
+</script>
+
+</body>
+</html>
+

@@ -1,0 +1,399 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Results - DermaScan AI</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7f6;
+            padding: 30px;
+            color: #26332f;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.05);
+        }
+
+        .summary {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            flex: 1;
+            min-width: 130px;
+            padding: 18px;
+            background: #edf5f2;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .card h2 {
+            color: #167d68;
+            margin-bottom: 5px;
+        }
+
+        .section {
+            margin-top: 30px;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            min-width: 650px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #167d68;
+            color: white;
+        }
+
+        .exact {
+            color: green;
+            font-weight: bold;
+        }
+
+        .possible {
+            color: #b07800;
+            font-weight: bold;
+        }
+
+        .unmatched {
+            color: #c0392b;
+            font-weight: bold;
+        }
+
+        .properties {
+            background: #f5f9f7;
+            padding: 14px;
+            border-radius: 8px;
+            min-width: 220px;
+        }
+
+        .properties h4 {
+            margin: 0 0 10px;
+            color: #167d68;
+        }
+
+        .property {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 6px 0;
+            border-bottom: 1px solid #e1e9e5;
+            font-size: 13px;
+        }
+
+        .property:last-child {
+            border-bottom: none;
+        }
+
+        .property strong {
+            text-align: right;
+        }
+
+        .unavailable {
+            color: #888;
+            font-style: italic;
+        }
+
+        .notice {
+            background: #fff6df;
+            padding: 14px;
+            border-radius: 6px;
+            margin-top: 25px;
+            line-height: 1.6;
+        }
+
+        .ocr-text {
+            background: #f4f7f6;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 13px;
+        }
+
+        a {
+            color: #167d68;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        details summary {
+            cursor: pointer;
+            color: #167d68;
+            font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            .container {
+                padding: 18px;
+            }
+
+            .card {
+                min-width: 110px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>DermaScan AI</h1>
+    <h2>Ingredient Analysis Results</h2>
+
+    <!-- ANALYSIS SUMMARY -->
+
+    <div class="summary">
+
+        <div class="card">
+            <h2>{{ total }}</h2>
+            <p>Total detected</p>
+        </div>
+
+        <div class="card">
+            <h2>{{ exact }}</h2>
+            <p>Exact matches</p>
+        </div>
+
+        <div class="card">
+            <h2>{{ possible }}</h2>
+            <p>Possible matches</p>
+        </div>
+
+        <div class="card">
+            <h2>{{ unmatched }}</h2>
+            <p>Unmatched</p>
+        </div>
+
+    </div>
+
+
+    <!-- IDENTIFIED INGREDIENTS -->
+
+    <div class="section">
+
+        <h3>Identified Ingredients</h3>
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Detected text</th>
+                        <th>Identified ingredient</th>
+                        <th>Status</th>
+                        <th>Score</th>
+                        <th>Function</th>
+                        <th>Ingredient Properties</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in results %}
+
+                    {% set flags = item.ingredient_flags|default({}, true) %}
+
+                    <tr>
+
+                        <td>{{ item.detected }}</td>
+
+                        <td>{{ item.matched }}</td>
+
+                        <td class="{% if item.status == 'Exact match' %}exact{% elif item.status == 'Possible match - verify' %}possible{% else %}unmatched{% endif %}">
+                            {{ item.status }}
+                        </td>
+
+                        <td>{{ item.score }}%</td>
+
+                        <td>{{ item.function }}</td>
+
+                        <td>
+
+                            {% if flags %}
+
+                            <details>
+                                <summary>View properties</summary>
+
+                                <div class="properties">
+
+                                    <h4>Ingredient Flags</h4>
+
+                                    <div class="property">
+                                        <span>Acne trigger value</span>
+                                        <strong>
+                                            {% if flags.get('fa_trigger') is not none %}
+                                                {{ flags.get('fa_trigger') }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                    <div class="property">
+                                        <span>Comedogenicity</span>
+                                        <strong>
+                                            {% if flags.get('comedogenic') is not none %}
+                                                {{ flags.get('comedogenic') }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                    <div class="property">
+                                        <span>Fragrance</span>
+                                        <strong>
+                                            {% if flags.get('fragrance') is not none %}
+                                                {{ 'Yes' if flags.get('fragrance') == 1 else 'No' }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                    <div class="property">
+                                        <span>EU allergen</span>
+                                        <strong>
+                                            {% if flags.get('eu_allergen') is not none %}
+                                                {{ 'Yes' if flags.get('eu_allergen') == 1 else 'No' }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                    <div class="property">
+                                        <span>Alcohol type</span>
+                                        <strong>
+                                            {% if flags.get('alcohol_type') %}
+                                                {{ flags.get('alcohol_type') }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                    <div class="property">
+                                        <span>Pregnancy caution</span>
+                                        <strong>
+                                            {% if flags.get('pregnancy_caution') is not none %}
+                                                {{ 'Yes' if flags.get('pregnancy_caution') == 1 else 'No' }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                    <div class="property">
+                                        <span>Product count</span>
+                                        <strong>
+                                            {% if flags.get('product_count') is not none %}
+                                                {{ flags.get('product_count') }}
+                                            {% else %}
+                                                <span class="unavailable">Not available</span>
+                                            {% endif %}
+                                        </strong>
+                                    </div>
+
+                                </div>
+
+                            </details>
+
+                            {% else %}
+
+                                <span class="unavailable">
+                                    No additional flag information
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    <!-- ORIGINAL OCR TEXT -->
+
+    <div class="section">
+
+        <h3>Original OCR Text</h3>
+
+        <div class="ocr-text">{{ extracted_text }}</div>
+
+    </div>
+
+
+    <!-- IMPORTANT NOTICE -->
+
+    <div class="notice">
+
+        <strong>Important:</strong>
+
+        Possible matches require manual verification.
+        Unmatched ingredients are not necessarily harmful.
+
+        Ingredient properties are based on the available database
+        records and should not be interpreted as medical diagnoses
+        or definitive safety assessments.
+
+        This tool provides informational analysis, not a medical
+        diagnosis or safety guarantee.
+
+    </div>
+
+
+    <p>
+        <a href="/">← Analyse another product</a>
+    </p>
+
+</div>
+
+</body>
+</html>
